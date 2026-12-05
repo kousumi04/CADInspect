@@ -93,10 +93,21 @@
           <div class="kpi kpi-cyan"><span class="kpi-label">Extra in Real</span><span id="kpi-extra" class="kpi-val">0</span></div>
         </div>
 
-        <!-- MISSING COMPONENTS BANNER -->
-        <div id="missing-banner" class="missing-banner">
-          <h3>MISSING COMPONENTS</h3>
-          <div id="missing-list">No confirmed missing components.</div>
+        <!-- MISSING BANNER + AI EXPLANATION SIDE-BY-SIDE -->
+        <div class="summary-split">
+          <div id="missing-banner" class="missing-banner">
+            <h3>MISSING COMPONENTS</h3>
+            <div id="missing-list">No confirmed missing components.</div>
+          </div>
+
+          <div class="ai-box">
+            <div class="ai-header">
+              <h3>AI Inspection Explanation (Groq)</h3>
+              <span id="ai-badge" class="badge badge-neutral">AI</span>
+            </div>
+            <p id="ai-overall"></p>
+            <ul id="ai-recs" class="ai-recs"></ul>
+          </div>
         </div>
 
         <!-- VISUAL OVERLAYS -->
@@ -115,36 +126,10 @@
           </div>
         </div>
 
-        <!-- BOTTOM SPLIT: TABLE + GROQ AI EXPLANATION -->
-        <div class="bottom-split">
-          <div class="table-wrap">
-            <h3>Component-Wise Inspection Table (Visible Parts)</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Component Name</th>
-                  <th>Pixels</th>
-                  <th>Score</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="parts-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="ai-box">
-            <div class="ai-header">
-              <h3>AI Inspection Explanation (Groq)</h3>
-              <span id="ai-badge" class="badge badge-neutral">AI</span>
-            </div>
-            <p id="ai-overall"></p>
-            <div class="ai-sub">
-              <strong>Recommended Actions:</strong>
-              <ul id="ai-recs"></ul>
-            </div>
-            <p id="ai-note" class="muted small"></p>
-          </div>
+        <!-- FULL-WIDTH 3-COLUMN COMPONENT GRID (NO SCROLLBAR) -->
+        <div class="parts-section">
+          <h3>Component-Wise Inspection Table (All Visible Parts)</h3>
+          <div id="parts-grid" class="parts-grid"></div>
         </div>
       </section>
     </main>

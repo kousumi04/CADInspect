@@ -50,23 +50,23 @@ function renderReport(data) {
   document.getElementById("out-cad-present").src = report.outputs.cad_present + ts;
   document.getElementById("out-real-absent").src = report.outputs.real_absent + ts;
 
-  // Component Table (show ABSENT first, then PRESENT, then UNCERTAIN)
+  // Component Grid (3 columns, all visible parts, no scrollbar)
   const order = { ABSENT: 0, PRESENT: 1, UNCERTAIN: 2 };
   const visibleParts = report.parts
     .filter((p) => p.status !== "NOT_VISIBLE")
     .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
 
-  const tbody = document.getElementById("parts-tbody");
-  tbody.innerHTML = visibleParts
+  const partsGrid = document.getElementById("parts-grid");
+  partsGrid.innerHTML = visibleParts
     .map((p) => {
       const cls = p.status === "PRESENT" ? "badge-pass" : p.status === "ABSENT" ? "badge-fail" : "badge-warn";
-      return `<tr>
-        <td>${p.stencil_value}</td>
-        <td>${p.name}</td>
-        <td>${p.pixel_count.toLocaleString()}</td>
-        <td>${p.presence_score}</td>
-        <td><span class="badge ${cls}">${p.status}</span></td>
-      </tr>`;
+      return `<div class="part-row" title="${p.name}">
+        <span class="muted">#${p.stencil_value}</span>
+        <span class="part-name">${p.name}</span>
+        <span class="part-num">${p.pixel_count.toLocaleString()}</span>
+        <span class="part-num">${p.presence_score}</span>
+        <span class="badge ${cls}">${p.status}</span>
+      </div>`;
     })
     .join("");
 
@@ -77,8 +77,10 @@ function renderReport(data) {
   document.getElementById("ai-overall").textContent = ai_explanation.overall_explanation;
 
   const recs = document.getElementById("ai-recs");
-  recs.innerHTML = (ai_explanation.corrective_recommendations || []).map((r) => `<li>${r}</li>`).join("");
-  document.getElementById("ai-note").textContent = ai_explanation.status_note || "";
+  recs.innerHTML = (ai_explanation.corrective_recommendations || [])
+    .slice(0, 2)
+    .map((r) => `<li>${r}</li>`)
+    .join("");
 
   reportRoot.classList.remove("hidden");
 }

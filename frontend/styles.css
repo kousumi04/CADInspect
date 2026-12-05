@@ -57,38 +57,55 @@ select, input[type="file"] { background: #0f172a; color: var(--text); border: 1p
 .kpi-yellow .kpi-val { color: var(--yellow); }
 .kpi-cyan .kpi-val { color: var(--cyan); }
 
+.summary-split { display: grid; grid-template-columns: 0.9fr 2.1fr; gap: 8px; margin-bottom: 8px; align-items: stretch; }
+
 .missing-banner {
   background: rgba(239, 68, 68, 0.14); border: 1px solid var(--red);
-  border-radius: 6px; padding: 8px 12px; margin-bottom: 10px;
+  border-radius: 6px; padding: 7px 10px;
 }
 .missing-banner.ok { background: rgba(34, 197, 94, 0.12); border-color: var(--green); }
-.missing-banner h3 { color: var(--red); font-size: 12px; margin-bottom: 3px; }
+.missing-banner h3 { color: var(--red); font-size: 11px; margin-bottom: 3px; }
 .missing-banner.ok h3 { color: var(--green); }
 
-.viz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
-.viz-card { background: #0f172a; border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
-.viz-title { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-.viz-card img { width: 100%; max-height: 240px; object-fit: contain; border-radius: 4px; background: #000; }
+.ai-box { background: #0f172a; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 11.5px; }
+.ai-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+.ai-header h3 { font-size: 11.5px; margin: 0; }
+.ai-recs { margin-left: 14px; margin-top: 3px; color: var(--muted); font-size: 11px; display: flex; flex-wrap: wrap; gap: 2px 14px; }
 
-.bottom-split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
-.table-wrap { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-th, td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--border); }
-th { background: #0f172a; position: sticky; top: 0; color: var(--muted); }
+.viz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.viz-card { background: #0f172a; border: 1px solid var(--border); border-radius: 6px; padding: 5px; }
+.viz-title { font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+.viz-card img { width: 100%; max-height: 205px; object-fit: contain; border-radius: 4px; background: #000; }
 
-.ai-box { background: #0f172a; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
-.ai-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.ai-sub { margin-top: 8px; }
-.ai-sub ul { margin-left: 16px; margin-top: 4px; }
+.parts-section h3 { font-size: 12px; margin-bottom: 5px; color: var(--text); }
+.parts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px 8px;
+}
+.part-row {
+  display: grid;
+  grid-template-columns: 24px 1fr 48px 36px 64px;
+  align-items: center;
+  gap: 4px;
+  background: #0f172a;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.part-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.part-num { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
-.small { font-size: 11px; margin-top: 6px; }
 
-.badge { padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }
+.badge { padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 10px; text-align: center; }
 .badge-pass { background: var(--green); color: #052e16; }
 .badge-fail { background: var(--red); color: #fff; }
 .badge-warn { background: var(--yellow); color: #422006; }
 .badge-neutral { background: var(--border); color: var(--text); }
 
 .exit-sub { position: fixed; bottom: 14px; right: 14px; z-index: 99; opacity: 0.85; }
+body.submission-mode { padding: 8px 12px; }
 body.submission-mode .controls { display: none; }
+body.submission-mode .card { padding: 8px 10px; margin-bottom: 6px; }
 @media print { .controls, .exit-sub { display: none !important; } }
