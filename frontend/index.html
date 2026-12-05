@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CADInspect — Automated Assembly Verification</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- HEADER -->
+    <header class="header">
+      <div>
+        <h1>CADInspect</h1>
+        <p class="subtitle">Automated CAD-to-Real Assembly Verification &amp; Discrepancy Inspection</p>
+      </div>
+      <div class="header-meta">
+        <span id="meta-id">ID: —</span>
+        <span id="meta-time">Timestamp: —</span>
+        <span id="overall-badge" class="badge badge-neutral">IDLE</span>
+      </div>
+    </header>
+
+    <!-- CONTROLS (Hidden in Submission View) -->
+    <section id="controls-panel" class="card controls">
+      <div class="control-row">
+        <div class="sample-runner">
+          <label for="sample-select">Quick Run Sample:</label>
+          <select id="sample-select">
+            <option value="sample_00">Sample 00 (Front View)</option>
+            <option value="sample_01">Sample 01 (Side Cover — Missing Bolts)</option>
+          </select>
+          <button id="btn-run-sample" class="btn btn-primary">RUN INSPECTION</button>
+        </div>
+        <div class="action-buttons">
+          <button id="btn-submission-mode" class="btn btn-secondary">PREPARE SUBMISSION VIEW</button>
+          <button id="btn-print" class="btn btn-outline">PRINT / SAVE PDF</button>
+        </div>
+      </div>
+
+      <details class="upload-details">
+        <summary>Or Upload Custom Inspection Files (BG, FG, Mask, JSON)</summary>
+        <form id="upload-form" class="upload-grid">
+          <label>Real Photo (BG): <input type="file" name="bg_file" accept="image/*" required /></label>
+          <label>CAD Render (FG): <input type="file" name="fg_file" accept="image/*" required /></label>
+          <label>CAD Mask (BMP/PNG): <input type="file" name="mask_file" accept="image/*" required /></label>
+          <label>Part Metadata (JSON): <input type="file" name="json_file" accept=".json" required /></label>
+          <button type="submit" class="btn btn-primary">RUN CUSTOM INSPECTION</button>
+        </form>
+      </details>
+      <div id="status-msg" class="status-msg"></div>
+    </section>
+
+    <!-- Exit Submission View floating button -->
+    <button id="btn-exit-submission" class="btn btn-secondary exit-sub hidden">EXIT SUBMISSION VIEW</button>
+
+    <!-- REPORT BODY -->
+    <main id="report-root" class="hidden">
+      <!-- SECTION A: COMPACT INPUT DATA -->
+      <section class="card input-strip">
+        <h2>SECTION A — INPUT DATA</h2>
+        <div class="input-grid">
+          <div class="input-item">
+            <img id="in-bg-img" alt="Real Photo" />
+            <div><strong>Real (BG):</strong> <span id="in-bg-name"></span></div>
+          </div>
+          <div class="input-item">
+            <img id="in-fg-img" alt="CAD Render" />
+            <div><strong>CAD (FG):</strong> <span id="in-fg-name"></span></div>
+          </div>
+          <div class="input-item">
+            <img id="in-mask-img" alt="CAD Mask" />
+            <div><strong>Mask:</strong> <span id="in-mask-name"></span></div>
+          </div>
+          <div class="input-item json-box">
+            <strong>Metadata JSON:</strong>
+            <span id="in-json-name"></span>
+            <span id="in-json-count" class="muted"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION B: INSPECTION OUTPUT -->
+      <section class="card output-section">
+        <h2>SECTION B — INSPECTION OUTPUT</h2>
+
+        <!-- KPI Summary -->
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-label">Expected (JSON)</span><span id="kpi-total" class="kpi-val">0</span></div>
+          <div class="kpi kpi-green"><span class="kpi-label">Present</span><span id="kpi-present" class="kpi-val">0</span></div>
+          <div class="kpi kpi-red"><span class="kpi-label">Missing</span><span id="kpi-absent" class="kpi-val">0</span></div>
+          <div class="kpi kpi-yellow"><span class="kpi-label">Uncertain (&lt;500px)</span><span id="kpi-uncertain" class="kpi-val">0</span></div>
+          <div class="kpi kpi-cyan"><span class="kpi-label">Extra in Real</span><span id="kpi-extra" class="kpi-val">0</span></div>
+        </div>
+
+        <!-- MISSING COMPONENTS BANNER -->
+        <div id="missing-banner" class="missing-banner">
+          <h3>MISSING COMPONENTS</h3>
+          <div id="missing-list">No confirmed missing components.</div>
+        </div>
+
+        <!-- VISUAL OVERLAYS -->
+        <div class="viz-grid">
+          <div class="viz-card">
+            <div class="viz-title">1. Present Parts — Real Image (Green)</div>
+            <img id="out-real-present" alt="Real Present" />
+          </div>
+          <div class="viz-card">
+            <div class="viz-title">2. Present Parts — CAD Image (Green)</div>
+            <img id="out-cad-present" alt="CAD Present" />
+          </div>
+          <div class="viz-card">
+            <div class="viz-title">3. Discrepancies — Missing (Red) &amp; Extra (Yellow)</div>
+            <img id="out-real-absent" alt="Real Absent" />
+          </div>
+        </div>
+
+        <!-- BOTTOM SPLIT: TABLE + GROQ AI EXPLANATION -->
+        <div class="bottom-split">
+          <div class="table-wrap">
+            <h3>Component-Wise Inspection Table (Visible Parts)</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Component Name</th>
+                  <th>Pixels</th>
+                  <th>Score</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="parts-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="ai-box">
+            <div class="ai-header">
+              <h3>AI Inspection Explanation (Groq)</h3>
+              <span id="ai-badge" class="badge badge-neutral">AI</span>
+            </div>
+            <p id="ai-overall"></p>
+            <div class="ai-sub">
+              <strong>Recommended Actions:</strong>
+              <ul id="ai-recs"></ul>
+            </div>
+            <p id="ai-note" class="muted small"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
