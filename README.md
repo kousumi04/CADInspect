@@ -1,70 +1,104 @@
-# CADInspect — Automated CAD-to-Real Assembly Verification & Inspection
+﻿# CADInspect
 
-## 1. Project Overview
-**CADInspect** is an automated assembly inspection system built to solve two industrial quality-assurance problems:
-1. **Problem Statement 1 (Working Code):** Bidirectional component presence and absence detection comparing a CAD render (`FG`), CAD stencil segmentation mask (`Mask`), and component metadata (`JSON`) against a real-world assembly photograph (`BG`).
-2. **Problem Statement 2 (High-Level 3D Architecture):** A production 3D computer vision and metrology architecture for verifying component 3D positions, orientations, and engineering dimensions against CAD tolerances.
+**CADInspect** is a prototype for comparing an assembled product photograph with its CAD reference. It combines a working 2D component inspection application with a separate 3D metrology proof of concept and a documented path toward production 3D inspection.
 
----
+## What is built
 
-## 2. Problem Statement 1 — Working Implementation
+### 2D assembly inspection — runnable application
 
-### Methodology
-Comparing a flat-shaded CAD render directly against a metallic real-world photograph using raw pixel subtraction or SSIM fails because specular highlights and stamped lettering on real fasteners create higher texture variance than smooth CAD polygons (and empty holes can appear smoother than real bolts).
+The current application compares four aligned inputs:
 
-CADInspect solves this with a **Bidirectional Inspection Engine** (`src/detector.py`):
-1. **Stencil Extraction:** Reads per-part `StencilValue` IDs from the Red channel (`mask[:, :, 2]`) mapped to exact component names from `0000.json` / `0001.json`.
-2. **Visibility & Occlusion Guard:**
-   - `0 px` in mask → **`NOT_VISIBLE`** (occluded from this camera angle; never falsely flagged as missing).
-   - `< 500 px` in mask → **`UNCERTAIN`** (tiny edge slivers cannot be reliably judged from a single 2D view).
-3. **CAD → Real Presence Detection:** Evaluates internal Sobel gradient energy and intensity standard deviation inside each eroded component mask on `BG`:
-   $$\text{Score} = \overline{\Vert{}\nabla I_{\text{BG}}\Vert{}} + 0.5 \cdot \sigma(I_{\text{BG}})$$
-   Parts scoring below the validated threshold (`25.5`) are classified as **`ABSENT`** (highlighted in **Red** with exact JSON names). Present parts are highlighted in **Green** on both the Real and CAD images.
-4. **Real → CAD Extra-Feature Detection (`EXTRA_IN_REAL`):** Scans flat structural CAD panels (excluding modeled fasteners and panel borders) for strong real-image edge blobs where the CAD surface is smooth, flagging unmodeled physical features in **Yellow** (e.g., the unmodeled inner-left fastener observed in `BG_00.png` vs. `FG_00.png`).
-5. **Groq AI Explanation Layer (`src/llm_explainer.py`):** Strict architectural separation—`detector.py` is the sole source of truth. Groq (`openai/gpt-oss-120b`) translates the structured JSON report into operator-friendly explanations and corrective actions, with deterministic validation and automatic fallback if the API is unavailable.
+- **BG** — photograph of the real assembly
+- **FG** — CAD render from the matching view
+- **Mask** — per-component stencil image, with stencil IDs in the red channel
+- **JSON** — component names and stencil IDs
 
-### Verified Results on Assessment Samples
-| Sample | Expected (JSON) | Present | Confirmed Missing | Uncertain (<500px) | Not Visible | Extra in Real | Overall |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Sample 00** (`BG_00` / `FG_00`) | 32 | 17 | **0** (`[]`) | 12 | 3 | 4 | **FAIL** (Extra features) |
-| **Sample 01** (`BG_01` / `FG_01`) | 32 | 11 | **2** (`Bolts_M8_2`, `Bolts_M8_1`) | 9 | 10 | 3 | **FAIL** (Missing bolts) |
+The deterministic inspection engine in `src/detector.py` reports:
 
----
+- **PRESENT** — sufficient image evidence for an expected component
+- **ABSENT** — a visible component region falls below the configured presence-score threshold
+- **UNCERTAIN** — the mask region is too small to assess reliably (fewer than 500 pixels by default)
+- **NOT_VISIBLE** — the component has no pixels in this view
+- **EXTRA_IN_REAL** — an edge-like region on a CAD panel appears in the real image without a corresponding modeled feature
 
-## 3. Problem Statement 2 — High-Level Architecture for Position & Dimension Verification
+It writes a structured JSON report and annotated images. The FastAPI service exposes sample runs and custom file uploads, and the browser interface presents the inputs, results, and downloadable/printable report view.
 
-### Why 2D RGB Photographs Cannot Solve Problem Statement 2
-A single uncalibrated 2D RGB photograph cannot reliably verify millimeter-level 3D positions or dimensions because of:
-- **Scale Ambiguity:** Depth ($Z$) is lost during perspective projection; a smaller part closer to the camera projects to the same pixel size as a larger part further away.
-- **Perspective & Foreshortening:** Off-axis viewing distorts bolt lengths, hole diameters, and washer concentricity.
-- **Self-Occlusion:** Fasteners behind flanges or inside enclosures are invisible from a single viewpoint.
+The presence score combines average Sobel edge magnitude and grayscale intensity variation within the component mask. Its default decision threshold is 25.5. This is an image-based heuristic, so camera alignment, lighting, surface finish, masks, and threshold calibration affect results; it is not a substitute for calibrated industrial metrology.
 
-### Production 3D Inspection Architecture
+### 3D metrology — proof of concept and architecture
+
+`src/ps2_metrology_poc.py` demonstrates a synthetic 3D scan workflow using mesh point sampling, a datum registration step, and per-component position, orientation, and dimension comparisons. It can load a mesh scene such as the included proxy GLB files, or use a small built-in synthetic assembly. The POC simulates scan noise and injected defects; it is not a real scanner inspection pipeline.
+
+`src/input_validator.py` assesses whether a data directory contains inputs needed for a future 3D workflow. The design for native CAD and real point-cloud inspection is documented in [`docs/PS2_High_Level_Architecture.md`](docs/PS2_High_Level_Architecture.md). Native STEP/IGES extraction, calibrated scan ingestion, scanner uncertainty, production tolerance handling, and 3D visualization are architectural direction, not complete features of the current application.
+
+## Sample data and current results
+
+Two aligned assessment samples are included under `data/`. The results below are the current baseline recorded for the default 2D detector settings; `UNCERTAIN` and `NOT_VISIBLE` parts are not counted as confirmed missing.
+
+| Sample | Expected | Present | Confirmed missing | Uncertain | Not visible | Extra regions | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Sample 00 — front view | 32 | 17 | 0 | 12 | 3 | 4 | FAIL — extra regions |
+| Sample 01 — side cover | 32 | 11 | 2 | 9 | 10 | 3 | FAIL — missing components and extra regions |
+
+Use the application to regenerate reports for the current code and environment. These counts are sample-specific, not general accuracy claims.
+
+## Run the 2D application
+
+Python 3.10 or newer is recommended.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+uvicorn backend.main:app --reload
+```
+
+Open <http://127.0.0.1:8000>. Select a sample and run an inspection, or upload a matching BG, FG, mask, and metadata JSON set. The output reports and annotated images are written under `outputs/`.
+
+Groq explanations are optional. Without a key, the application returns a deterministic summary. To enable the optional API explanation, create a `.env` file in the project root:
+
+```dotenv
+GROQ_API_KEY=your_groq_api_key
+# Optional; defaults to openai/gpt-oss-120b
+GROQ_MODEL=openai/gpt-oss-120b
+```
+
+## Run the 3D proof of concept
+
+The 3D script has additional dependencies that are not currently listed in `requirements.txt`:
+
+```powershell
+pip install open3d trimesh
+python src/ps2_metrology_poc.py
+```
+
+To use an included proxy mesh:
+
+```powershell
+python src/ps2_metrology_poc.py --mesh data/sample_00/proxy_sample_00.glb
+```
+
+The POC normalizes mesh scale to a 200 mm reference and evaluates simulated data with injected defects. Treat its measurements as a demonstration of the code path, not measurements from a physical scan.
+
+## Repository map
 
 ```text
-[3D CAD Assembly (.STEP / .IGES)]          [Multi-View 3D Scanner (.PLY / .PCD)]
-               │                                            │
-               ▼                                            ▼
-  1. CAD Geometry Extraction (Open CASCADE)    2. Point Cloud Preprocessing (Open3D)
-  - Parse B-Rep assembly tree & part IDs       - Statistical/radius outlier removal
-  - Extract nominal centroids (x_c, y_c, z_c)  - Voxel downsampling & normal estimation
-  - Extract nominal dimensions & tolerances    - Scan coverage & density QA check
-               │                                            │
-               └────────────────────┬───────────────────────┘
-                                    ▼
-             3. Global + Fine CAD-to-Real Registration (Fixed Datum)
-             - Extract FPFH descriptors on stable base geometry (e.g., main box)
-             - RANSAC global alignment -> Point-to-Plane ICP fine alignment
-             - Lock global transform T_global (prevents hiding part-level shifts)
-                                    │
-                                    ▼
-             4. Component-Wise 3D Presence & Metrology Engine
-             - Transform each CAD part into scan frame via T_global
-             - Crop local scan ROI -> evaluate surface coverage vs. occlusion
-             - Compute 3D Position Error, Orientation Error, & Dimensional Error
-             - Compare against supplied Engineering Tolerances (PASS / FAIL / UNCERTAIN)
-                                    │
-                                    ▼
-             5. Reporting, 3D Heatmap Visualization & AI Explanation
-             - Deterministic JSON report + Three.js 3D deviation heatmap
-             - Groq LLM explanation layer (strictly bound to JSON output)
+backend/main.py                    FastAPI endpoints and static app hosting
+frontend/                           Browser inspection and report interface
+src/detector.py                     Deterministic 2D inspection and report generation
+src/llm_explainer.py                Optional Groq explanation with fallback
+src/input_validator.py              3D input/readiness assessment utility
+src/ps2_metrology_poc.py             Simulated 3D metrology proof of concept
+docs/PS2_High_Level_Architecture.md  Proposed 3D system architecture
+data/                                Assessment images, masks, metadata, and proxy meshes
+ps-1-outputs/                        Saved example inspection visualizations
+```
+
+## Inspection input expectations
+
+For meaningful comparisons, BG, FG, and Mask should have matching dimensions and corresponding camera views. The mask must encode each component's `StencilValue` in its red channel; the JSON metadata must map those values to component names. The current upload endpoint checks that the JSON parses, but does not perform full image alignment or metadata-schema validation.
+
+## License and status
+
+This repository is an assessment/prototype project. No license or production deployment guarantees are specified here.

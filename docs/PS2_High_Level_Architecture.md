@@ -1,7 +1,7 @@
 # CADInspect — Problem Statement 2: High-Level 3D Metrology Architecture
 
 ## 1. Objective & Scope
-While **Problem Statement 1** (`src/detector.py` + `src/llm_explainer.py` + FastAPI UI) verifies 2D component presence, absence, and unmodeled extra features from a single camera view, **Problem Statement 2** addresses whether present assembly components sit at their **correct 3D positions and orientations** and meet **engineering dimensional tolerances** relative to the nominal CAD model.
+While **Problem Statement 1** solution verifies 2D component presence, absence, and unmodeled extra features from a single camera view, **Problem Statement 2** addresses whether present assembly components sit at their **correct 3D positions and orientations** and meet **engineering dimensional tolerances** relative to the nominal CAD model.
 
 Because the assessment dataset was supplied as **2D inputs** (`BG`, `FG`, `Mask`, and `JSON` metadata) rather than native 3D CAD/scanner files, this architecture prioritizes a **2D-first / 2D-to-3D proxy bridge** that works immediately on 2D assessment data while scaling cleanly to calibrated multi-view 2D/3D metrology when 3D scans or native CAD models are available.
 
